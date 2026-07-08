@@ -1,0 +1,23 @@
+{
+  "name": "mark-bookmarks",
+  "version": "3.3.4",
+  "description": "A bookmark management application with database sync",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "pg": "^8.21.0"
+  },
+  "keywords": [
+    "bookmarks",
+    "sync",
+    "database"
+  ],
+  "author": "ablcy",
+  "license": "MIT"
+}

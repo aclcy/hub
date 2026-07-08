@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mark - 书签管理</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="preconnect" href="https://www.baidu.com">
+    <link rel="preconnect" href="https://www.bing.com">
+    <link rel="preconnect" href="https://www.google.com">
+    <style>
+        /* === Critical CSS - 首屏极速渲染 === */
+        *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+        :root{--theme-bg:#fff;--theme-nav:#fff;--theme-surface:#fff;--theme-border:#e8e8e8;--theme-text:#333;--theme-text-muted:#666;--theme-shadow:rgba(0,0,0,.06)}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;background:var(--theme-bg,#fff);height:100dvh;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0)}
+        #app{flex:1;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+        .hidden{display:none!important}
+        /* 顶栏 */
+        .top-nav{background:var(--theme-nav,#fff);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 1px 3px var(--theme-shadow,rgba(0,0,0,.08));position:sticky;top:0;z-index:100;min-height:56px}
+        .nav-left{display:flex;align-items:center;gap:12px;position:relative;z-index:1;width:257px;min-width:257px;flex:0 0 auto;padding-right:20px}
+        .nav-left .logo{color:var(--theme-text,#333);font-size:24px;font-weight:bold}
+        .nav-logo-img{width:28px;height:28px;border-radius:4px;flex-shrink:0}
+        .version-badge{background:#e8e8e8;color:#666;padding:4px 10px;border-radius:12px;font-size:12px;font-weight:500}
+        .nav-right{display:flex;gap:8px}
+        .nav-btn{padding:8px 16px;background:white;border:1px solid #ddd;color:#333;border-radius:4px;cursor:pointer;font-size:13px;transition:all .2s}
+        .nav-btn:hover{background:#e8e8e8;border-color:#bbb}
+        /* 搜索栏 */
+        .nav-center{position:absolute;left:50%;transform:translateX(-50%);max-width:720px;width:calc(100% - 48px);display:flex;align-items:center}
+        .search-bar{position:relative;width:100%;display:flex;align-items:center;background:white;border:1px solid #ddd;border-radius:20px;overflow:visible;transition:border-color .2s}
+        .search-bar:focus-within{border-color:#3498db;box-shadow:0 0 0 2px rgba(52,152,219,.15)}
+        .search-engine-btn{flex-shrink:0;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:none;background:transparent;cursor:pointer;border-radius:20px 0 0 20px;padding:0}
+        .search-input{flex:1;min-width:0;padding:10px 4px;border:none;font-size:15px;background:transparent;color:#333;outline:none}
+        .search-input::placeholder{color:#999}
+        .search-submit-btn{flex-shrink:0;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:none;background:transparent;cursor:pointer;border-radius:0 20px 20px 0;color:#999;padding:0;transition:all .15s}
+        .search-submit-btn:hover{color:#333;background:#f0f0f0}
+        /* 主布局 */
+        .main-layout{flex:1;display:flex;background:white;min-height:0;height:calc(100dvh - 56px)}
+        .sidebar{width:257px;min-width:257px;background:#fafafa;border-right:1px solid #eee;display:flex;flex-direction:column;padding:16px 0;overflow-y:auto}
+        .content-area{flex:1;display:flex;flex-direction:column;overflow-y:auto;background:white}
+        /* 认证界面 */
+        #auth-container{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 20px;height:100dvh}
+        .auth-wrapper{display:flex;flex-direction:column;align-items:center;width:100%;max-width:380px}
+        .auth-logo{font-size:48px;font-weight:bold;color:#2c3e50;margin:12px 0}
+        .auth-logo-img{width:64px;height:64px;border-radius:12px}
+        .auth-box{width:100%;background:white;border-radius:8px;padding:24px;box-shadow:0 2px 12px rgba(0,0,0,.08)}
+        .auth-tabs{display:flex;margin-bottom:16px}
+        .auth-tabs button{flex:1;padding:10px;border:none;background:transparent;cursor:pointer;font-size:14px;color:#999;border-bottom:2px solid transparent}
+        .auth-tabs button.active{color:#333;border-bottom-color:#3498db;font-weight:500}
+        .auth-form{display:flex;flex-direction:column;gap:12px}
+        .auth-form input{padding:12px;border:1px solid #ddd;border-radius:4px;font-size:14px;outline:none}
+        .auth-form input:focus{border-color:#3498db}
+        .auth-form button[type="submit"]{padding:12px;background:#3498db;color:white;border:none;border-radius:4px;font-size:15px;cursor:pointer}
+        .auth-form button[type="submit"]:hover{background:#2980b9}
+        .auth-back-btn{padding:12px;background:transparent;color:#999;border:1px solid #e0e0e0;border-radius:4px;font-size:15px;cursor:pointer;transition:all .2s;font-family:inherit}
+        .auth-back-btn:hover{color:#666;border-color:#ccc}
+        .auth-version{text-align:center;color:#bbb;font-size:11px;margin-top:16px}
+        .auth-switch{text-align:center;margin-top:16px;font-size:13px;color:#666}
+        .auth-switch a{color:#3498db;text-decoration:none;cursor:pointer}
+        /* Loading skeleton */
+        #main-container:empty::after, .loading-state{content:'';display:block;height:100%;background:#f5f5f5}
+        .skeleton-card{padding:16px 24px;border-bottom:1px solid #f0f0f0}
+        .skeleton-line{height:12px;background:#e8e8e8;border-radius:6px;margin-bottom:8px;animation:skeleton-pulse 1.5s ease-in-out infinite}
+        .skeleton-line:last-child{margin-bottom:0}
+        @keyframes skeleton-pulse{0%,100%{opacity:1}50%{opacity:.4}}
+        /* 响应式 */
+        @media(max-width:768px){
+            .top-nav{padding:8px 12px}
+            .nav-center{width:calc(100% - 100px)}
+            .sidebar{display:none;width:0;min-width:0}
+            .main-layout{height:calc(100dvh - 48px)}
+        }
+    </style>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <!-- 登录/注册弹窗 -->
+        <div id="auth-container" class="auth-modal hidden">
+            <div class="auth-modal-overlay"></div>
+            <div class="auth-wrapper">
+                <button class="auth-modal-close" title="关闭">&times;</button>
+                <div class="auth-box">
+                    <div class="auth-tabs">
+                        <button id="login-tab" class="active">登录</button>
+                        <button id="register-tab">注册</button>
+                    </div>
+
+                    <form id="login-form" class="auth-form">
+                        <input type="text" id="login-username" placeholder="用户名" required>
+                        <input type="password" id="login-password" placeholder="密码" required>
+                        <button type="submit">登录</button>
+                        <button type="button" class="auth-back-btn">取消</button>
+                    </form>
+
+                    <form id="register-form" class="auth-form hidden">
+                        <input type="text" id="register-username" placeholder="用户名" required>
+                        <input type="password" id="register-password" placeholder="密码" required>
+                        <input type="password" id="register-confirm" placeholder="确认密码" required>
+                        <button type="submit">注册</button>
+                    </form>
+                </div>
+                <p class="auth-copyright">© 2026 Li Chengyan. All Rights Reserved.</p>
+                                <span class="auth-version">v3.3.4</span>
+            </div>
+        </div>
+
+        <!-- 主界面 -->
+        <div id="main-container">
+            <!-- 顶部导航栏 -->
+            <header class="top-nav">
+                <div class="nav-left">
+                    <img class="nav-logo-img" src="favicon.png" alt="Mark Logo">
+                    <h1 class="logo">Mark</h1>
+                    <span id="version-display" class="version-badge" title="点击查看更新日志">v3.3.4</span>
+                    <div class="nav-menu-wrapper">
+                        <button id="nav-menu-btn" class="nav-menu-btn" title="菜单">...</button>
+                        <div id="theme-picker-dropdown" class="dropdown-menu theme-picker-dropdown hidden">
+                        </div>
+                        <div id="nav-menu-dropdown" class="dropdown-menu hidden">
+                            <button id="profile-btn" class="dropdown-item">个人</button>
+                            <button id="view-mode-btn" class="dropdown-item hidden">简洁模式</button>
+                            <div class="dropdown-divider"></div>
+                            <button id="theme-btn" class="dropdown-item">主题</button>
+                            <button id="lang-btn" class="dropdown-item">中</button>
+                            <div class="dropdown-divider"></div>
+                            <button id="multi-select-nav-btn" class="dropdown-item">多选</button>
+                            <button id="shares-btn" class="dropdown-item">短链接</button>
+                            <button id="search-history-btn" class="dropdown-item">搜索历史</button>
+                            <button id="admin-btn" class="dropdown-item">后台管理</button>
+                            <div class="dropdown-divider"></div>
+                            <button id="logout-btn" class="dropdown-item">退出登录</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="nav-center">
+                    <div class="search-bar" id="search-bar">
+                        <button class="search-engine-btn" id="search-engine-btn" title="切换搜索引擎"></button>
+                        <input type="text" class="search-input" placeholder="搜索或输入网址" autocomplete="off">
+                        <button class="search-submit-btn" id="search-submit-btn" title="搜索">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8"/>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="search-engine-picker hidden" id="search-engine-picker"></div>
+                    <div class="suggestions-dropdown" id="suggestions-dropdown"></div>
+                </div>
+            </header>
+            <!-- 多选操作栏 -->
+            <div id="multi-select-bar" class="multi-select-bar hidden">
+                <label class="multi-select-all-label">
+                    <input type="checkbox" id="multi-select-all-check" onclick="toggleSelectAll()"> 全选
+                </label>
+                <span id="multi-select-count">已选 0 项</span>
+                <div class="multi-select-actions">
+                    <button id="multi-delete-btn" class="multi-select-btn multi-select-btn--danger">删除</button>
+                    <button id="multi-copy-btn" class="multi-select-btn">拷贝</button>
+                    <button id="multi-move-btn" class="multi-select-btn">移动</button>
+                    <button id="multi-share-btn" class="multi-select-btn">分享</button>
+                    <button id="multi-cancel-btn" class="multi-select-btn multi-select-btn--cancel">取消</button>
+                </div>
+            </div>
+            <div class="main-layout hidden">
+                <!-- 左侧文件夹树 -->
+                <aside class="sidebar">
+                    <div class="sidebar-title">
+                        <span class="folder-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6a2 2 0 0 1 2-2h7l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6Z"/></svg></span>
+                        根文件夹
+                    </div>
+                    <div id="folder-tree" class="folder-tree"><div class="skeleton-line" style="width:60%"></div><div class="skeleton-line" style="width:45%"></div><div class="skeleton-line" style="width:55%"></div></div>
+                </aside>
+
+                <!-- 右侧内容区 -->
+                <main class="content-area">
+                    <div class="content-header">
+                        <h2 id="selected-folder-name">全部书签</h2>
+                        <div id="content-actions" class="content-actions hidden">
+                            <div class="menu-wrapper">
+                                <button id="more-menu-btn" class="action-btn">...</button>
+                                <div id="more-menu-dropdown" class="dropdown-menu hidden">
+                                    <button id="menu-add-bookmark-btn" class="dropdown-item">添加链接</button>
+                                    <button id="menu-add-subfolder-btn" class="dropdown-item">新建子文件夹</button>
+                                    <button id="menu-add-sibling-btn" class="dropdown-item">新建同级文件夹</button>
+                                    <div class="dropdown-divider"></div>
+                                    <button id="menu-import-btn" class="dropdown-item">导入</button>
+                                    <button id="menu-export-btn" class="dropdown-item">导出</button>
+                                    <div class="dropdown-divider"></div>
+                                    <button id="menu-rename-btn" class="dropdown-item">修改名称</button>
+                                    <button id="menu-flatten-btn" class="dropdown-item">去层</button>
+                                    <div class="dropdown-divider"></div>
+                                    <button id="menu-delete-btn" class="dropdown-item dropdown-item--danger">删除收藏夹</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="bookmarks-list" class="bookmarks-list">
+                        <div class="skeleton-card"><div class="skeleton-line" style="width:30%"></div><div class="skeleton-line" style="width:80%"></div></div>
+                        <div class="skeleton-card"><div class="skeleton-line" style="width:35%"></div><div class="skeleton-line" style="width:70%"></div></div>
+                        <div class="skeleton-card"><div class="skeleton-line" style="width:25%"></div><div class="skeleton-line" style="width:75%"></div></div>
+                        <div class="skeleton-card"><div class="skeleton-line" style="width:40%"></div><div class="skeleton-line" style="width:65%"></div></div>
+                        <div class="skeleton-card"><div class="skeleton-line" style="width:28%"></div><div class="skeleton-line" style="width:72%"></div></div>
+                    </div>
+                    <!-- 底部版权信息 -->
+                    <footer id="main-footer">
+                        © 2026 Li Chengyan. All Rights Reserved.
+                    </footer>
+                </main>
+            </div>
+
+            <!-- 简洁模式 -->
+            <div id="clean-mode-view" class="clean-mode-view hidden">
+                <div class="clean-content-shift">
+                    <div class="clean-search-wrapper">
+                        <div class="clean-search-bar" id="clean-search-bar">
+                            <button class="search-engine-btn" id="clean-search-engine-btn" title="切换搜索引擎"></button>
+                            <input type="text" class="search-input" id="clean-search-input" placeholder="搜索网页" autocomplete="off">
+                            <button class="search-submit-btn" id="clean-search-submit-btn" title="搜索">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="11" cy="11" r="8"/>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="search-engine-picker" id="clean-search-engine-picker"></div>
+                        <div class="suggestions-dropdown" id="clean-suggestions-dropdown"></div>
+                    </div>
+                    <div id="clean-bookmarks-grid" class="clean-bookmarks-grid"></div>
+                </div>
+                <div class="clean-copyright">&copy; 2026 Li Chengyan. All Rights Reserved.</div>
+            </div>
+        </div>
+
+        <!-- 更新日志模态框 -->
+        <div id="changelog-modal" class="modal hidden">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <div id="changelog-content">
+                    <h2>更新日志</h2>
+                    <div class="changelog-entry">
+                        <h3>v3.3.4 - 2026年6月26日</h3>
+                        <ul>
+                            <li>修复简洁模式登录后搜索框被快捷方式往上挤的问题</li>
+                            <li>修复手机端键盘弹出时搜索框位置偏移问题</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.3.3 - 2026年6月26日</h3>
+                        <ul>
+                            <li>修复简洁模式快捷方式未与搜索框同步上移的问题</li>
+                            <li>后台管理新增搜索引擎显示/隐藏功能，管理员可控制所有用户看到的引擎</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.3.2 - 2026年6月26日</h3>
+                        <ul>
+                            <li>简洁模式搜索框向上平移，视觉重心上移</li>
+                            <li>主题选择从居中弹窗改为菜单按钮旁竖排下拉面板</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.3.1 - 2026年6月26日</h3>
+                        <ul>
+                            <li>主题切换改为弹出选择器，点击主题按钮展示所有色系选项，直接选择目标主题</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.3.0 - 2026年6月25日</h3>
+                        <ul>
+                            <li>多色系主题：新增纯白(默认)、暖色、冷色、护眼、粉色 5 个亮色主题 + 暗色主题，点击循环切换</li>
+                            <li>主题切换同步简洁模式和书签模式，全站背景色统一跟随</li>
+                            <li>CSS 变量重构：body/nav/简洁模式背景色统一使用 --theme-bg/--theme-nav 变量</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.2.8 - 2026年6月23日</h3>
+                        <ul>
+                            <li>搜索框内引擎图标尺寸从 22px 统一为 28px，与下拉列表图标大小一致</li>
+                            <li>搜索框图标圆角改为 50%（圆形），与下拉列表样式统一</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.2.7 - 2026年6月23日</h3>
+                        <ul>
+                            <li>修复必应搜索引擎图标不显示问题（改为直连必应 favicon，不再走代理）</li>
+                            <li>调整内置引擎范围：仅书签搜索和必应为不可删除的内置引擎，其他引擎（百度、搜狗等）均可在管理后台删除</li>
+                            <li>修复升级部署后旧数据 isBuiltin 字段未同步的问题</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.2.6 - 2026年6月23日</h3>
+                        <ul>
+                            <li>修复全局引擎图标显示：升级部署时自动补齐缺失的内置引擎到数据库，图标不再显示问号</li>
+                            <li>favicon 加载新增直接访问站点 /favicon.ico 作为备用源，提升图标加载成功率</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.2.5 - 2026年6月23日</h3>
+                        <ul>
+                            <li>管理后台搜索引擎管理：内置引擎（必应、百度等）纳入统一管理，支持拖拽全局排序</li>
+                            <li>内置引擎可编辑名称、颜色，不可删除；新排序实时同步给所有用户</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.2.4 - 2026年6月10日</h3>
+                        <ul>
+                            <li>管理后台新增全局搜索引擎管理：管理员可添加、修改、删除搜索引擎，自动同步给所有用户</li>
+                            <li>全局搜索引擎图标通过 favicon 服务加载，加载失败回退到首字母</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.2.3 - 2026年6月18日</h3>
+                        <ul>
+                            <li>自定义搜索引擎图标正常显示：从搜索地址提取域名，通过 favicon 服务加载真实图标，加载失败回退到首字母</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.2.2 - 2026年6月18日</h3>
+                        <ul>
+                            <li>修复书签模式下搜索引擎选择器无法弹出的问题</li>
+                            <li>修复自定义搜索引擎跨设备同步：登录时本地引擎自动合并到云端，不再被覆盖</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.2.1 - 2026年6月16日</h3>
+                        <ul>
+                            <li>多选模式下支持拖拽排序书签和文件夹位置</li>
+                            <li>导航栏菜单按钮与侧边栏菜单按钮对齐</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.2.0 - 2026年6月15日</h3>
+                        <ul>
+                            <li>登录/注册从跳转新页面改为弹窗模态框，主界面始终可见</li>
+                            <li>弹窗支持点击遮罩层或关闭按钮关闭，体验更流畅</li>
+                            <li>书签列表模式 favicon 加载失败时显示规范的占位图标，不再裸露文字</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.1.1 - 2026年6月10日</h3>
+                        <ul>
+                            <li>修复简洁模式书签图标显示异常，改用事件驱动的 favicon 加载方式，彻底解决 onerror 转义问题</li>
+                            <li>图标加载失败时优雅降级显示书签名称首字母</li>
+                            <li>自定义搜索引擎支持云端同步，登录后跨设备保留自定义引擎配置</li>
+                            <li>消除游客进入时书签模式短暂闪烁的问题</li>
+                            <li>修复导航栏三点菜单与侧边栏三点按钮对齐</li>
+                            <li>完善手机端简洁模式适配样式</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.1.0 - 2026年6月7日</h3>
+                        <ul>
+                            <li>新增简洁模式：搜索框居中显示，界面更加清爽</li>
+                            <li>未登录默认进入简洁模式，登录后默认进入书签模式</li>
+                            <li>登录后可在导航栏菜单中切换简洁/书签模式</li>
+                            <li>简洁模式下登录用户搜索框下方显示前10个书签快捷入口</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.25 - 2026年6月7日</h3>
+                        <ul>
+                            <li>搜索历史实现云端同步，登录后自动在多设备间同步搜索历史和访问记录</li>
+                            <li>搜索/访问后自动同步到云端（防抖3秒），登出或关闭页面时强制同步</li>
+                            <li>多设备合并策略：去重后按时间排序，最多保留100条</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.18 - 2026年6月6日</h3>
+                        <ul>
+                            <li>电脑端左侧文件夹栏宽度调整为 256px，使文件夹菜单"..."按钮与导航栏菜单"..."按钮对齐</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.17 - 2026年6月6日</h3>
+                        <ul>
+                            <li>点击顶部菜单栏任一菜单项后自动收起菜单</li>
+                            <li>电脑端左侧文件夹栏宽度从 280px 扩大至 373px（扩大三分之一）</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.16 - 2026年6月4日</h3>
+                        <ul>
+                            <li>书签模式下搜索框占位符改为"搜索书签"（引擎切换时自动切换占位符）</li>
+                            <li>删除 Google 搜索引擎，必应(Bing)移至百度上方</li>
+                            <li>彻底修复自定义搜索引擎功能：改为直接 onclick 绑定，不再依赖事件委托（解决 innerHTML 替换后事件丢失问题）</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.15 - 2026年6月4日</h3>
+                        <ul>
+                            <li>修复"返回主页"按钮失效问题：guestMode() 缺少 showMainContainer() 调用，导致界面停留在登录页不切换（v3.0.9 修复过的遗留问题在后续版本迭代中被覆盖）</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.14 - 2026年6月4日</h3>
+                        <ul>
+                            <li>修复加载卡顿：styles.css 改为常规同步加载，消除异步 CSS 切换造成的样式重算卡顿</li>
+                            <li>新增骨架屏：侧边栏和书签列表区域默认显示脉动骨架占位，JS 填充数据后平滑替换</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.13 - 2026年6月4日</h3>
+                        <ul>
+                            <li>极速加载优化：inline 关键 CSS（~2KB）实现秒级首屏渲染，完整 CSS 异步加载</li>
+                            <li>script 添加 defer 属性，并行下载不阻塞 DOM 解析</li>
+                            <li>已登录用户立即渲染缓存数据，后台同步服务器数据不阻塞 UI</li>
+                            <li>搜索引擎 preconnect 预连接，图标 SVG 内联代码大幅精简</li>
+                            <li>主界面默认可见，游客模式无需等待 JS 即可看到页面结构</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.12 - 2026年6月4日</h3>
+                        <ul>
+                            <li>删除 CSS 末尾残留的旧 .auth-back-btn 样式，修复按钮被 position: absolute 钉在左上角的问题</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.10 - 2026年6月4日</h3>
+                        <ul>
+                            <li>"返回主页"按钮移出表单，居中置于 auth-box 底部，视觉更协调</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.9 - 2026年6月4日</h3>
+                        <ul>
+                            <li>修复"返回主页"按钮无反应问题（guestMode() 缺少 showMainContainer() 调用）</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.8 - 2026年6月4日</h3>
+                        <ul>
+                            <li>修复清空搜索框后搜索联想不消失的问题（异步回调过期结果覆盖）</li>
+                            <li>登录和注册界面下方新增"返回主页"按钮，点击进入游客模式</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.7 - 2026年6月4日</h3>
+                        <ul>
+                            <li>修复免登录模式进入主页时登录界面闪屏问题（auth-container 默认隐藏）</li>
+                            <li>修复自定义搜索引擎按钮无反应问题（改用 button 元素 + data-action 选择器）</li>
+                            <li>"书签搜索"改为"书签搜索（需要登录并导入书签）"，未登录时点击跳转登录界面</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.6 - 2026年6月4日</h3>
+                        <ul>
+                            <li>顶部菜单栏：去掉主题前的小太阳图标，"管理"改为"后台管理"，"退出"改为"退出登录"并去掉红色样式</li>
+                            <li>顶部菜单栏新增"个人"选项，可修改用户名和密码</li>
+                            <li>免登录模式：用户无需登录即可直接进入书签管理界面，书签保存在浏览器本地</li>
+                            <li>未登录时底部按钮显示"登录同步书签"，点击可登录同步数据</li>
+                            <li>文件夹菜单：点击页面其他区域即可自动收起，无需再次点击三点按钮</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.5 - 2026年6月4日</h3>
+                        <ul>
+                            <li>文件夹图标改为黑色平面线条 SVG（方案 A：前盖翻开）</li>
+                            <li>折叠/展开箭头（▼/▶）移除，改为点击文件夹头部切换展开/收起</li>
+                            <li>左侧 sidebar 和右侧内容区文件夹图标在展开/收起时动态切换（关闭/翻开）</li>
+                            <li>文件夹外部书签计数（.content-folder-count）移除，计数仅保留在菜单内</li>
+                            <li>侧边栏标题栏（.sidebar-title）和内容区标题栏（.content-header）隐藏</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.3 - 2026年6月3日</h3>
+                        <ul>
+                            <li>顶部 ... 菜单样式统一使用 dropdown-menu 体系（与文件夹菜单共用）</li>
+                            <li>左侧 sidebar 和右侧内容区的每个文件夹后均显示 ... 菜单按钮</li>
+                            <li>文件夹菜单：添加链接 / 新建子文件夹 / 新建同级文件夹 / 导入 / 导出 / 修改名称 / 去层 / 删除该收藏 / 底部书签数量统计</li>
+                            <li>搜索框 PC 端放大至 720px，手机端占满整屏</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.1 - 2026年6月3日</h3>
+                        <ul>
+                            <li>标题栏按钮（语言/主题/多选/短链接/管理/退出）收进版本号右侧 ... 菜单，点击展开</li>
+                            <li>搜索框放大：最大宽度增至 600px，字号和 padding 加大</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>v3.0.0 - 2026年6月3日</h3>
+                        <ul>
+                            <li>搜索联想起始版本（基于 V1.2.4 稳定方案，服务端代理 Bing + 前端联想 + 键盘导航）</li>
+                            <li>搜索框支持 URL 直跳：输入网址自动补 https:// 并在新标签页打开</li>
+                            <li>全新版本号体系，历史版本号全部废弃</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.2.4 - 2026年6月3日</h3>
+                        <ul>
+                            <li>Bing 搜索联想通过服务端代理请求，修复浏览器 CORS 拦截导致联想词无法显示的问题</li>
+                            <li>修复 server.js 中 delete /api/admin/shares 路由被偏好设置代码插入破坏的语法问题</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.2.3 - 2026年6月3日</h3>
+                        <ul>
+                            <li>Bing 模式新增搜索联想：输入关键词自动从 Bing 获取联想词</li>
+                            <li>搜索历史（最近6条），自动保存在本地浏览器</li>
+                            <li>键盘导航：上下箭头选择联想项，回车搜索，Esc 关闭</li>
+                            <li>点击联想词或搜索历史直接在新标签页搜索</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.2.2 - 2026年6月3日</h3>
+                        <ul>
+                            <li>搜索框集成 Bing 搜索引擎，点击左侧按钮可在"书签"和"Bing"间切换</li>
+                            <li>Bing 模式下回车直接在新标签页打开搜索结果</li>
+                            <li>搜索偏好（书签/Bing）保存至服务器，新设备登录后自动同步</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.2.0 - 2026年5月30日</h3>
+                        <ul>
+                            <li>手机端搜索框移至版本号右侧（同行），占约一半宽度</li>
+                            <li>使用 dvh 单位 + env(safe-area-inset-bottom) 修复移动端浏览器导航栏遮挡问题</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.1.9 - 2026年5月30日</h3>
+                        <ul>
+                            <li>暗色模式全局字体提亮：--text-muted 从 #999 调整为 #b8b8b8</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.1.8 - 2026年5月30日</h3>
+                        <ul>
+                            <li>管理员界面用户列表「注册时间」列调整至最左（checkbox 之后）</li>
+                            <li>管理员界面适配移动端：toolbar 换行、stats 单列、table 横向滚动、字体缩小</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.1.7 - 2026年5月29日</h3>
+                        <ul>
+                            <li>手机端搜索框移至 logo/标题/版本号下方，顶部导航改为垂直布局</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.1.6 - 2026年5月29日</h3>
+                        <ul>
+                            <li>手机端改为左右布局（sidebar 140px + content-area 自适应）</li>
+                            <li>修复手机端顶部导航栏截断和换行问题</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.1.5 - 2026年5月29日</h3>
+                        <ul>
+                            <li>版权信息移至右侧内容区底部</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.1.4 - 2026年5月29日</h3>
+                        <ul>
+                            <li>修复去掉 body 滚动条导致顶部导航栏被遮挡</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.1.3 - 2026年5月29日</h3>
+                        <ul>
+                            <li>去掉导入书签成功后的 alert 弹窗，改为 toast 提示</li>
+                            <li>去掉 body 滚动条，只保留左右两侧独立的滚动条</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.1.2 - 2026年5月29日</h3>
+                        <ul>
+                            <li>修复管理员密码界面样式，新增返回首页链接</li>
+                            <li>左侧边栏固定，右侧内容区独立滚动</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.1.1 - 2026年5月29日</h3>
+                        <ul>
+                            <li>修复拷贝按钮语义——将选中项深度拷贝到目标文件夹（原位置保留）</li>
+                            <li>新增 isDescendant 循环引用保护</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.1.0 - 2026年5月29日</h3>
+                        <ul>
+                            <li>多选操作栏新增「拷贝」按钮，将选中书签/文件夹拷贝到目标文件夹（原位置保留）</li>
+                            <li>多选 checkbox 适配暗色主题（accent-color + 标签文字颜色）</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.42 - 2026年5月28日</h3>
+                        <ul>
+                            <li>暗色模式字体统一为 muted 灰色(#999)，与搜索框 placeholder 颜色一致</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.41 - 2026年5月28日</h3>
+                        <ul>
+                            <li>暗色模式所有字体统一亮白(#f0f0f0)，修复右上角按钮颜色偏暗</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.40 - 2026年5月28日</h3>
+                        <ul>
+                            <li>浅色模式顶部导航栏改为浅色背景(#f5f5f5)，logo/按钮/搜索框对应调整为深色</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.39 - 2026年5月28日</h3>
+                        <ul>
+                            <li>暗色主题从蓝色系改为纯黑色系(#121212)，右侧字体提亮</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.38 - 2026年5月28日</h3>
+                        <ul>
+                            <li>彻底修复暗色主题：html、main-layout、footer 背景覆盖，folder-toggle/name 文字提亮，favicon 背景透明</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V3.0.4 - 2026年6月4日</h3>
+                        <ul>
+                            <li>所有菜单按钮去掉方框边框，统一为无框 ... 样式</li>
+                            <li>修复右侧内容区文件夹菜单无法点击打开的问题</li>
+                            <li>顶部标题栏菜单按钮移至版本号旁边，位置更合理</li>
+                            <li>左侧/右侧/顶部菜单按钮样式完全统一</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.37 - 2026年5月28日</h3>
+                        <ul>
+                            <li>暗色主题全面覆盖：修复 content-header、bookmarks-list、action-btn、content-folder-item 等浅色残留</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.36 - 2026年5月28日</h3>
+                        <ul>
+                            <li>修复暗色主题下左侧文件夹树文字颜色不显示白色</li>
+                            <li>修复书签 favicon 加载失败时与背景融为一体（不再显示白色方块）</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.35 - 2026年5月28日</h3>
+                        <ul>
+                            <li>新增中英文切换（导航栏"中/En"按钮，默认中文）</li>
+                            <li>新增浅色/暗色主题切换（导航栏日月图标，默认浅色）</li>
+                            <li>修复 favicon 加载失败时显示为空白</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.34 - 2026年5月28日</h3>
+                        <ul>
+                            <li>搜索改为全局搜索：无论选中哪个文件夹，均搜索全部书签和文件夹</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.33 - 2026年5月28日</h3>
+                        <ul>
+                            <li>搜索增强：标题和 URL 同时搜索，匹配关键词高亮显示（黄色背景）</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.32 - 2026年5月28日</h3>
+                        <ul>
+                            <li>修复多选模式下左侧文件夹树布局错乱（checkbox 改为放在 folder-header 内部）</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.31 - 2026年5月28日</h3>
+                        <ul>
+                            <li>修复多选功能：左侧文件夹树全部加入 checkbox</li>
+                            <li>修复多选功能：右侧内容区子文件夹和书签 checkbox 正常显示</li>
+                            <li>修复全选逻辑，正确收集所有可选文件夹和书签</li>
+                            <li>修复批量删除文件夹时的递归查找问题</li>
+                            <li>修复 login 失效 bug（versionDisplay 重复声明）</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.30 - 2026年5月28日</h3>
+                        <ul>
+                            <li>多选入口移至导航栏（短链接左侧），文件夹/书签菜单移除多选</li>
+                            <li>日志按钮隐藏，点击版本号显示更新日志</li>
+                            <li>补全 V1.0.25-V1.0.29 更新日志</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.29 - 2026年5月28日</h3>
+                        <ul>
+                            <li>多选功能新增全选/取消全选按钮</li>
+                            <li>后台短链接管理新增 checkbox 多选 + 批量删除</li>
+                            <li>前端短链接加载增加错误详情展示</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.28 - 2026年5月28日</h3>
+                        <ul>
+                            <li>前端新增短链接管理入口（导航栏"短链接"按钮）</li>
+                            <li>用户可查看/复制/删除/修改自己的短链接</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.27 - 2026年5月28日</h3>
+                        <ul>
+                            <li>管理员界面新增短链接管理模块（列表/改短码/删除）</li>
+                            <li>分享页显示分享者用户名</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.26 - 2026年5月28日</h3>
+                        <ul>
+                            <li>管理员面板新增注册限制（默认10/天，可修改，00:00重置）</li>
+                            <li>分享页链接排版优化（标题上/链接下），文件夹可展开</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.25 - 2026年5月28日</h3>
+                        <ul>
+                            <li>分享 toast 显示完整链接</li>
+                            <li>分享页文件夹可展开查看内部链接</li>
+                            <li>分享链接统一复制到剪贴板</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.24 - 2026年5月28日</h3>
+                        <ul>
+                            <li>新增多选功能：文件夹菜单和书签菜单均支持多选</li>
+                            <li>多选操作：批量删除、批量移动到其他文件夹</li>
+                            <li>分享功能：选中内容生成短链接 mark.lcy.app/短码，复制到剪贴板</li>
+                            <li>分享页面：其他人访问短链接可查看分享的文件夹/书签内容</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.22 - 2026年5月28日</h3>
+                        <ul>
+                            <li>同步改为后台自动静默执行，不再弹出提示</li>
+                            <li>菜单栏移除同步按钮</li>
+                            <li>登录界面标题上方添加 Mark logo</li>
+                            <li>顶部导航栏 Mark 左侧添加 logo</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.21 - 2026年5月28日</h3>
+                        <ul>
+                            <li>添加链接、新建子文件夹、新建同级文件夹移入文件夹菜单栏</li>
+                            <li>更新日志去除折叠按钮，改为纯文本列表</li>
+                            <li>管理员密码持久化存储到数据库，不再因部署重置</li>
+                            <li>管理员用户列表去掉ID列，修复创建时间显示</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.20 - 2026年5月28日</h3>
+                        <ul>
+                            <li>每个书签右侧新增"..."书签菜单栏</li>
+                            <li>书签菜单：修改标题、修改链接、分享链接、在此下方添加链接、删除</li>
+                            <li>添加链接改为一次性弹窗，同时输入标题和链接，一键确认</li>
+                            <li>分享链接：支持系统分享（手机）或复制链接到剪贴板</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.19 - 2026年5月28日</h3>
+                        <ul>
+                            <li>三点菜单新增"去层"功能</li>
+                            <li>去层：将选中文件夹的所有子内容提升到上一级，删除该文件夹壳</li>
+                            <li>例：文件夹A→B→C，去层B后变为A直接包含C</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.18 - 2026年5月28日</h3>
+                        <ul>
+                            <li>顶部导航栏去掉导入、导出、同步、新建按钮</li>
+                            <li>三点菜单新增：同步、修改名称</li>
+                            <li>导出功能改为只导出当前选中文件夹的内容</li>
+                            <li>导入功能支持导入到当前选中文件夹内</li>
+                            <li>保护根文件夹不能被删除</li>
+                            <li>修复同步后 selectedFolder 引用失效问题</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.17 - 2026年5月27日</h3>
+                        <ul>
+                            <li>右侧内容区显示子文件夹（放最顶部）</li>
+                            <li>点击内容区子文件夹可进入查看其内容</li>
+                            <li>搜索功能支持搜索文件夹名称</li>
+                            <li>修复默认选中根文件夹时显示方式</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.16 - 2026年5月28日</h3>
+                        <ul>
+                            <li>"收藏夹"改名为"根文件夹"</li>
+                            <li>删除侧边栏"全部书签"按钮</li>
+                            <li>导入收藏夹支持放入当前选中文件夹内</li>
+                            <li>新用户默认创建"根文件夹"并自动选中</li>
+                            <li>更新日志全部展开显示，不再折叠</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.14 - 2026年5月28日</h3>
+                        <ul>
+                            <li>顶部导航栏固定不消失（sticky定位）</li>
+                            <li>搜索框实装，支持标题和URL模糊匹配</li>
+                            <li>登录后默认显示全部书签，不再空白</li>
+                            <li>新增手机端适配（768px以下响应式布局）</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.9 - 2026年5月27日</h3>
+                        <ul>
+                            <li>子文件夹在父文件夹下方缩进24px显示</li>
+                            <li>支持多级嵌套，子子文件夹继续缩进</li>
+                            <li>博客等子子文件夹正确显示在父文件夹下方</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.8 - 2026年5月26日</h3>
+                        <ul>
+                            <li>顶部版本号显示，Mark右边添加版本号徽章</li>
+                            <li>子文件夹在主文件夹下方垂直排列显示</li>
+                            <li>版本号自动迭代，每次发布自动更新</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
+                        <h3>V1.0.7 - 2026年5月26日</h3>
+                        <ul>
+                            <li>默认展开所有文件夹，子文件夹直接显示在主文件夹下面</li>
+                            <li>▼表示展开，▶表示折叠，点击可切换</li>
+                            <li>无需手动展开即可查看完整文件夹结构</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 通用输入对话框 -->
+    <div id="input-modal" class="modal hidden">
+        <div class="modal-content input-modal-content">
+            <h3 id="input-modal-title">添加链接</h3>
+            <div class="input-modal-fields">
+                <input type="text" id="input-modal-field1" placeholder="标题" autocomplete="off">
+                <input type="text" id="input-modal-field2" placeholder="链接地址" autocomplete="off">
+            </div>
+            <div class="input-modal-actions">
+                <button id="input-modal-cancel" class="input-modal-btn input-modal-btn--cancel">取消</button>
+                <button id="input-modal-confirm" class="input-modal-btn input-modal-btn--confirm">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 短链接管理弹窗 -->
+    <div id="shares-modal" class="modal hidden">
+        <div class="modal-content shares-modal-content">
+            <span class="close" id="shares-modal-close">&times;</span>
+            <h2>短链接管理</h2>
+            <div id="shares-list" class="shares-list">
+                <div class="loading">加载中...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 个人资料弹窗 -->
+    <div id="profile-modal" class="modal hidden">
+        <div class="modal-content profile-modal-content">
+            <span class="close" id="profile-modal-close">&times;</span>
+            <h2>个人资料</h2>
+            <form id="profile-form" class="profile-form">
+                <label>用户名</label>
+                <input type="text" id="profile-username" placeholder="新用户名（留空不修改）" autocomplete="off">
+                <label>当前密码</label>
+                <input type="password" id="profile-current-password" placeholder="输入当前密码以验证" required>
+                <label>新密码</label>
+                <input type="password" id="profile-new-password" placeholder="新密码（留空不修改）" autocomplete="off">
+                <button type="submit">保存修改</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 搜索历史面板 -->
+    <div id="search-history-panel" class="side-panel hidden">
+        <div class="side-panel-header">
+            <h3>搜索历史</h3>
+            <div class="side-panel-actions">
+                <button id="search-history-clear" class="side-panel-icon-btn" title="清空">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                </button>
+                <button id="search-history-close" class="side-panel-icon-btn" title="关闭">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+        </div>
+        <div class="side-panel-search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="text" id="search-history-filter" placeholder="搜索历史记录" autocomplete="off">
+        </div>
+        <div id="search-history-list" class="side-panel-list">
+            <div class="side-panel-empty">暂无搜索历史</div>
+        </div>
+    </div>
+
+    <script defer src="app.js"></script>
+</body>
+</html>
